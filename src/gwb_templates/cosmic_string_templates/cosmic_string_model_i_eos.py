@@ -11,11 +11,10 @@ Reference: arXiv:2405.03740, Appendix B.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, ClassVar, TypeAlias
+from typing import Any, ClassVar
 
 import jax
 import jax.numpy as jnp
-import numpy as np
 
 from gwb_templates import constants as ct
 from gwb_templates.template import AnalyticTemplate
@@ -33,8 +32,6 @@ from gwb_templates.cosmic_string_templates.cosmic_string_model_i import (
     _xi_r,
 )
 
-ArrayLike: TypeAlias = float | int | np.ndarray | jax.Array
-
 # Effective relativistic DOF at the QCD transition (~0.15 GeV)
 _GSTAR_QCD = 10.75
 # Effective DOF for energy density at low temperature today
@@ -46,7 +43,7 @@ _G_ENTROPY_LOW_T = 3.91
 # ── EOS helper functions ──────────────────────────────────────────────────────
 
 
-def _get_eos_slope(eos: ArrayLike) -> jax.Array:
+def _get_eos_slope(eos: jax.Array) -> jax.Array:
     """High-frequency spectral tilt induced by a non-standard EOS w (Eq. 2.9)."""
     return jnp.where(
         eos <= 1.0 / 9.0,
@@ -56,7 +53,7 @@ def _get_eos_slope(eos: ArrayLike) -> jax.Array:
 
 
 def _get_eos_f_cut(
-    temperature_GeV: ArrayLike, alpha: ArrayLike, Gmu: ArrayLike
+    temperature_GeV: jax.Array, alpha: jax.Array, Gmu: jax.Array
 ) -> jax.Array:
     """Cutoff frequency above which the EOS-modified spectrum applies (Eq. 2.10)."""
     third_factor = (1e-12 * _xi_r / alpha / Gmu) ** 0.5
@@ -71,11 +68,11 @@ def _get_eos_f_cut(
 
 def _compute_radiation_eos(
     f_eV: jax.Array,
-    Gmu: ArrayLike,
-    alpha: ArrayLike,
-    q: ArrayLike,
-    f_cut: ArrayLike,
-    slope: ArrayLike,
+    Gmu: jax.Array,
+    alpha: jax.Array,
+    q: jax.Array,
+    f_cut: jax.Array,
+    slope: jax.Array,
 ) -> jax.Array:
     """Radiation contribution with EOS-modified high-frequency tail (Eq. B.1)."""
     f_min_r = _get_f_min_r(Gmu, alpha)
@@ -102,11 +99,11 @@ def _compute_radiation_eos(
 
 def _compute_spectrum_eos(
     freq: jax.Array,
-    log_Gmu: ArrayLike,
-    log_alpha: ArrayLike,
-    q: ArrayLike,
-    logtemp_GeV: ArrayLike,
-    eos: ArrayLike,
+    log_Gmu: jax.Array,
+    log_alpha: jax.Array,
+    q: jax.Array,
+    logtemp_GeV: jax.Array,
+    eos: jax.Array,
 ) -> jax.Array:
     """Evaluate h^2 * Omega_GW(freq) for the EOS model (JAX-traceable)."""
     q = _safe_q(q)
@@ -142,7 +139,7 @@ def _compute_spectrum_eos(
         )
 
     Omega = jax.lax.cond(
-        alpha > _Gamma * Gmu * _xi_r,  # type: ignore[operator]
+        alpha > _Gamma * Gmu * _xi_r,
         large_alpha_branch,
         small_alpha_branch,
         None,
@@ -243,12 +240,12 @@ class CosmicStringModelIEos(AnalyticTemplate):
 
     def omega_gw_h2(
         self,
-        frequency: ArrayLike,
-        log_Gmu: ArrayLike,
-        log_alpha: ArrayLike,
-        q: ArrayLike,
-        logtemp_GeV: ArrayLike,
-        eos: ArrayLike,
+        frequency: jax.Array,
+        log_Gmu: jax.Array,
+        log_alpha: jax.Array,
+        q: jax.Array,
+        logtemp_GeV: jax.Array,
+        eos: jax.Array,
     ) -> jax.Array:
         return log_log_interpolate(
             jnp.asarray(frequency, dtype=float),

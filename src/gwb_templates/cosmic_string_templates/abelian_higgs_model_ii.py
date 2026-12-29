@@ -3,17 +3,10 @@ Abelian Higgs Model II (2 parameters).
 
 Holds a composed :class:`CosmicStringModelII` (BOS) instance and scales its spectrum
 by an overall amplitude, interpolating continuously between the Nambu-Goto and
-Abelian Higgs limits. The composed instance's grid loading (``setup()``) is reused
-as-is; only the frequency axis, Gmu axis, and grid values it exposes are read here,
-through ``utils.bilinear_interp`` directly rather than ``CosmicStringModelII``'s own
-``omega_gw_h2`` (which uses a different, hand-rolled primitive, ``bilinear_eval``):
-the two agree on values everywhere, but their autodiff gradients differ by a
-tie-breaking factor of 2 exactly at grid nodes, so swapping primitives would be an
-(admittedly narrow) behavior change for round-numbered ``log_Gmu`` values.
+Abelian Higgs limits. Outside the grid of the composed instance the result is NaN.
 Composition (rather than subclassing :class:`CosmicStringModelII`) also sidesteps
 having a second free parameter (``logf``) widen ``omega_gw_h2``'s signature beyond
-what the parent declares, and avoids inheriting the parent's one-parameter analytical
-gradient override, which wouldn't apply here.
+what the parent declares.
 
 Reference: arXiv:1309.6637 (Blanco-Pillado, Olum & Shlaer — original BOS
            loop-number-density distribution);
@@ -32,8 +25,6 @@ import jax
 import jax.numpy as jnp
 
 from gwb_templates.template import NumericalTemplate, DifferentiationBackend
-from gwb_templates.utils import bilinear_interp as _bilinear_interp
-from gwb_templates.utils import to_frac_ix as _to_frac_ix
 from gwb_templates.cosmic_string_templates.cosmic_string_model_ii import (
     CosmicStringModelII,
 )
@@ -153,8 +144,5 @@ class AbelianHiggsModelII(NumericalTemplate):
         log_Gmu: jax.Array,
         logf: jax.Array,
     ) -> jax.Array:
-        log10_f = jnp.log10(jnp.asarray(frequency))
-        ix = _to_frac_ix(log_Gmu, self._model_ii.gmu_axis)
-        iy = _to_frac_ix(log10_f, self._model_ii.freq_axis)
-        spectrum = 10.0 ** _bilinear_interp(ix, iy, self._model_ii.log10_omega)
+        spectrum = self._model_ii.omega_gw_h2(jnp.asarray(frequency), log_Gmu)
         return jnp.asarray(10.0**logf * spectrum)

@@ -28,7 +28,7 @@ PARS = jnp.array([0.1, _omega_mid, 0.5])  # A_log, omega_log, phi_log
 
 # Parameters used for the analytic-vs-autodiff gradient comparison: chosen well
 # inside the omega grid (which spans [0.001, 100] with ~0.1 spacing) so we stay
-# clear of interpax's non-extrapolating edges.
+# clear of the non-extrapolating edges.
 GRAD_PARS = jnp.array([0.5, 10.0, 0.3])
 
 
@@ -53,7 +53,7 @@ class TestResonantFeatureTemplate(unittest.TestCase):
 
         # The analytic gradient (`_resonant_feature_grad_lin`) uses precomputed
         # closed-form derivative tables (C0p, C1p, ...) of the true continuous
-        # coefficient functions; autodiff instead differentiates interpax's cubic
+        # coefficient functions; autodiff instead differentiates the cubic
         # interpolant of the value tables (C0, C1, ...) on the omega grid (1000
         # points, spacing ~0.1). These are two legitimate but distinct
         # approximations to the true derivative, so they only agree to

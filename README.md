@@ -17,7 +17,7 @@
 - **Analytic Jacobians** — most templates ship a hand-rolled `_grad_theta_omega_gw_h2_analytical` override that bypasses autodiff for performance; templates without one transparently fall back to autodiff or finite-differences
 - **Auto-discovery registry** — every concrete subclass is registered in `Template._registry` via `__init_subclass__`; lookup by class name via `get_template_from_registry`
 - **Double precision** — `jax_enable_x64=True` set globally at import time
-- **Precomputed data grids** — interpolation-based templates (cosmic strings, resonant features) load tables in `setup()` and expose JAX-compatible callables
+- **Precomputed data grids** — interpolation-based templates (cosmic strings, resonant features) load tables in `setup()` and expose JAX-compatible callables. There is no extrapolation: spectra and gradients are NaN outside the interpolation range
 
 ---
 
@@ -41,8 +41,8 @@ those templates simply don't register:
 pip install -e ".[sigway]"
 ```
 
-**Dependencies:** `jax>=0.5.0`, `numpy>=1.21`, `scipy>=1.7`, `interpax>=0.1.0`
-(`sigway` extra: `sigway`, `jax>=0.8.0`, `diffrax`, `interpax`)
+**Dependencies:** `jax>=0.5.0`, `numpy>=1.21`, `scipy>=1.7`
+(`sigway` extra: `sigway>=1.0.1,<2`, `jax>=0.8.0`)
 
 ---
 
@@ -197,8 +197,8 @@ All templates listed below are class names (also their registry keys). The full 
 ### Cosmic strings
 
 `CosmicStringModelI`, `CosmicStringModelIEdf`, and `CosmicStringModelIEos` inherit
-from `AnalyticTemplate`; the Model II family inherits from `NumericalTemplate` but
-overrides `jittable=True` and `differentiation_backend="autodiff"`. All six are
+from `AnalyticTemplate`; the Model II family and Model III inherit from `NumericalTemplate` but
+override `jittable=True` and `differentiation_backend="autodiff"`. All seven are
 pure JAX, jittable, and autodiff-differentiable.
 
 | Class                      | Parameters                                       | Description                                                                                                                                              |
@@ -206,8 +206,9 @@ pure JAX, jittable, and autodiff-differentiable.
 | `CosmicStringModelI`     | `log_Gmu, log_alpha, q`                        | Nambu-Goto Model I — Euler-Maclaurin summation, JAX hyp2f1 (autodiff backend, jittable)                                                                 |
 | `CosmicStringModelIEdf`  | `log_Gmu, log_alpha, q, log_T_Extra, Dg_Extra` | Model I with extra BSM DOFs (autodiff backend, jittable)                                                                                                 |
 | `CosmicStringModelIEos`  | `log_Gmu, log_alpha, q, logtemp_GeV, eos`      | Model I with equation-of-state correction (autodiff backend, jittable)                                                                                   |
-| `CosmicStringModelII`    | `log_Gmu`                                      | Model II — precomputed grid`data/Model-II_BOS-loggrid.dat`, JAX bilinear interpolation (autodiff backend, jittable)                                   |
+| `CosmicStringModelII`    | `log_Gmu`                                      | Model II — precomputed grid `data/Model-II-GBR_WOB-loggrid.dat`, valid for `-22 ≤ log_Gmu ≤ -8` and `1e-5 ≤ f/Hz ≤ 1e3`; JAX bilinear interpolation (autodiff backend, jittable) |
 | `CosmicStringModelIIDof` | `log_Gmu, log_T_delta, delta_g`                | Model II with non-SM DOF changes — precomputed 4D grid`data/DOF-Model-II_BOS-arrays.npz`, JAX quadrilinear interpolation (autodiff backend, jittable) |
+| `CosmicStringModelIII`   | `log_Gmu`                                      | Model III (LRS) — precomputed grid `data/Model-III_LRS-loggrid.dat`, valid for `-22 ≤ log_Gmu ≤ -8` and `1e-5 ≤ f/Hz ≤ 1e3`; JAX bilinear interpolation (autodiff backend, jittable) |
 | `AbelianHiggsModelII`    | `log_Gmu, logf`                                | Abelian-Higgs amplitude-scaled wrapper around Model II                                                                                                   |
 
 ### Scalar-induced (SIGWAY, optional extra)
@@ -232,13 +233,14 @@ radiation- or EMD-domination kernel. See arXiv:2501.11320 for the configurations
 src/gwb_templates/
 ├── __init__.py                       # Imports all template modules → populates Template._registry
 ├── template.py                       # Template ABC, AnalyticTemplate, NumericalTemplate, get_template_from_registry
-├── utils.py                          # Autodiff & finite-difference helpers, interpolator utilities
+├── utils.py                          # Autodiff & finite-difference helpers
+├── interpolation.py                  # Linear and cubic (N-D), and log-log interpolators
 ├── constants.py                      # Cosmological & LISA constants
 ├── generic_templates/                # PowerLaw, BPL family, lognormal bump, …
 ├── FOPT_templates/                   # FOPT broken power laws and PT contributions
 ├── inflation_templates/              # Sharp / resonant / double-peak templates
 ├── astrophysical_templates/          # Galactic + extragalactic foregrounds
-├── cosmic_string_templates/          # Model I / Edf / Eos / II / IIDof + AbelianHiggs (with data/)
+├── cosmic_string_templates/          # Model I / Edf / Eos / II / IIDof / III + AbelianHiggs (with data/)
 └── scalar_induced_templates/         # ScalarInducedTemplate base + sigway/ (optional extra)
 ```
 

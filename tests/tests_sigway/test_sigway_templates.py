@@ -8,6 +8,7 @@ SIGWAY-specific tests are skipped via ``SIGWAY_AVAILABLE``.
 """
 
 import unittest
+from typing import Any
 
 import jax.numpy as jnp
 
@@ -88,6 +89,17 @@ class TestSigwayTemplates(unittest.TestCase):
 
                 grad = model.grad_theta_omega_gw_h2(fvec, pmap)
                 self.assertEqual(grad.shape, (fvec.shape[0], model.n_params))
+
+    def test_nan_outside_frequency_grid(self):
+        model: Any = get_template_from_registry("SIGWAYLognormal")
+        lo, hi = float(model._f[0]), float(model._f[-1])
+        theta = jnp.array(SIGWAY_TEMPLATES["SIGWAYLognormal"])
+        freq = jnp.array([0.9 * lo, 1.1 * lo, 0.9 * hi, 1.1 * hi])
+        expected = jnp.array([True, False, False, True])
+        omega = model.omega_gw_h2(freq, *theta)
+        self.assertTrue((jnp.isnan(omega) == expected).all())
+        grad = model.grad_theta_omega_gw_h2(freq, theta)
+        self.assertTrue((jnp.isnan(grad) == expected[:, None]).all())
 
     def test_bibtex_present(self):
         for name in SIGWAY_TEMPLATES:

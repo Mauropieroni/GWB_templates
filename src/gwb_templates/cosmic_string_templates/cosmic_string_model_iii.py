@@ -2,8 +2,8 @@
 Cosmic String Model III (1 parameter).
 
 Subclasses :class:`CosmicStringModelII`: same 2D (log_Gmu, log10_frequency) grid
-layout, bilinear interpolation, and analytical gradient, just pointed at the LRS
-cusp-dominated grid file instead of the BOS one, with its own label and citations.
+layout and bilinear interpolation (NaN outside the grid), just pointed at the LRS
+cusp-dominated grid file, with its own label and citations.
 
 Reference: arXiv:astro-ph/0511646 (Ringeval, Sakellariadou & Bouchet — Nambu-Goto
 simulations);
@@ -28,16 +28,21 @@ class CosmicStringModelIII(CosmicStringModelII):
     Cosmic String Model III (arXiv:1006.0931, Cusp dominated :math:`P_n`).
 
     1-parameter model evaluated from a precomputed data grid via bilinear
-    interpolation. Shares its grid loading, ``setup()``, ``omega_gw_h2``, and
-    analytical gradient with :class:`CosmicStringModelII` (same (log_Gmu,
-    log10_frequency) grid layout); only the default data file, model label, and
-    citations differ here.
+    interpolation. Shares its grid loading, ``setup()``, and ``omega_gw_h2`` with
+    :class:`CosmicStringModelII` (same (log_Gmu, log10_frequency) grid layout);
+    only the default data file, model label, and citations differ here.
 
     Free parameters
     ---------------
     log_Gmu
         :math:`\log_{10}` of the string tension :math:`G\mu`. Grid range
-        :math:`-18 \le \log G\mu \le -9.5`.
+        :math:`-22 \le \log G\mu \le -8`.
+
+    Notes on data
+    -------------
+    The grid has support in :math:`-5 \le \log_{10}(f/\mathrm{Hz}) \le 3` and can
+    be used for LISA and ET explorations. Outside the grid range the spectrum and
+    its derivatives are NaN.
     """
 
     bibtex_entries: ClassVar[tuple[str, ...]] = (
