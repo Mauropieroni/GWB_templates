@@ -73,6 +73,11 @@ from gwb_templates.scalar_induced_templates.base import (  # noqa: F401
     ScalarInducedTemplate,
 )
 
+# Direct / analytic SIGW templates (no optional backend dependency).
+from gwb_templates.scalar_induced_templates import (  # noqa: F401
+    double_peak_pbh_non_gaussian,
+)
+
 # SIGWAY backend (optional extra: ``pip install gwb_templates[sigway]``; needs a
 # JAX new enough for ``jax.scipy.special.sici``). Import the SIGWAY templates
 # only if the dependency actually imports; otherwise ``import gwb_templates``
