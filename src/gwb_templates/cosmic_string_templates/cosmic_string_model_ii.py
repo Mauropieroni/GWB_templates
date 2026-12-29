@@ -3,13 +3,14 @@ Cosmic String Model II with and without gravitational self-interaction effects
 (1 parameter) and Abelian Higgs Model II (2 parameters).
 
 Uses a precomputed 2D data grid over (log_Gmu, log10_frequency) and evaluates
-h^2 * Omega_GW via JAX bilinear interpolation so that JAX automatic differentiation
-works. :class:`CosmicStringModelIII` subclasses :class:`CosmicStringModelII`
-directly, reusing its grid loader, ``setup()``, ``omega_gw_h2``, and analytical
-gradient rather than re-implementing them; :mod:`abelian_higgs_model_ii`'s
+h^2 * Omega_GW via JAX bilinear interpolation so that JAX automatic
+differentiation works. There is no extrapolation: both the spectrum and its
+derivatives are NaN outside the grid. :class:`CosmicStringModelIII` subclasses
+:class:`CosmicStringModelII` directly, reusing its grid loader, ``setup()``, and
+``omega_gw_h2`` rather than re-implementing them; :mod:`abelian_higgs_model_ii`'s
 ``AbelianHiggsModelII`` instead holds a composed :class:`CosmicStringModelII`
 instance (its two free parameters make a same-shape override impossible), reusing
-its grid loader and ``setup()`` the same way.
+its ``omega_gw_h2`` the same way.
 
 Reference: arXiv:1309.6637 (Blanco-Pillado, Olum & Shlaer — original BOS
            loop-number-density distribution);
@@ -32,10 +33,8 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from gwb_templates.interpolation import LinearInterpolator
 from gwb_templates.template import NumericalTemplate, DifferentiationBackend
-from gwb_templates.utils import bilinear_dS_dix as _bilinear_dS_dix
-from gwb_templates.utils import bilinear_eval as _bilinear_eval
-from gwb_templates.utils import to_frac_ix as _to_frac_ix
 
 # with backreaction; should be used by default
 _DEFAULT_DATA_FILENAME = "Model-II-GBR_WOB-loggrid.dat"
@@ -55,10 +54,13 @@ def _load_grid(filename: str) -> tuple[jax.Array, jax.Array, jax.Array]:
       * Submatrix [1:, 1:] → log10(h^2 Omega_GW)
 
     Returns:
-        (gmu_axis, freq_axis, log10_omega) as JAX arrays.
+        (gmu_axis, freq_axis, log10_omega) as JAX arrays, with both axes ascending
+        (as the interpolator requires) whatever the order in the file.
     """
     path = os.path.join(_DATA_DIR, filename)
     data_np = np.loadtxt(path)
+    data_np[1:] = data_np[1:][np.argsort(data_np[1:, 0])]
+    data_np[:, 1:] = data_np[:, 1:][:, np.argsort(data_np[0, 1:])]
     gmu_axis = jnp.array(data_np[1:, 0])
     freq_axis = jnp.array(data_np[0, 1:])
     log10_omega = jnp.array(data_np[1:, 1:])
@@ -75,7 +77,7 @@ class CosmicStringModelII(NumericalTemplate):
 
     1-parameter model evaluated from a precomputed data grid via bilinear interpolation.
     The template is JAX-differentiable since the interpolation is implemented in pure
-    JAX.
+    JAX. Outside the grid range the spectrum and its derivatives are NaN.
 
     Free parameters
     ---------------
@@ -187,10 +189,8 @@ class CosmicStringModelII(NumericalTemplate):
         # to be able to read the grid extrema for defaulting priors. So we
         # load the grid once eagerly here just to peek at the gmu range.
         gmu_axis, _, _ = _load_grid(self.data_filename)
-        # gmu_axis may be stored ascending or descending depending on the data
-        # file, so don't assume axis[0]/axis[-1] are the min/max.
-        log_gmu_min = float(jnp.min(gmu_axis))
-        log_gmu_max = float(jnp.max(gmu_axis))
+        log_gmu_min = float(gmu_axis[0])
+        log_gmu_max = float(gmu_axis[-1])
 
         default_labels = {"log_Gmu": r"$\log_{10}(G\mu)$"}
         default_priors = {"log_Gmu": {"min": log_gmu_min, "max": log_gmu_max}}
@@ -209,40 +209,17 @@ class CosmicStringModelII(NumericalTemplate):
         )
 
     def setup(self) -> None:
-        """Load the precomputed (log_Gmu, log10_f) grid into JAX arrays."""
+        """Load the precomputed (log_Gmu, log10_f) grid and build its interpolator."""
         gmu_axis, freq_axis, log10_omega = _load_grid(self.data_filename)
         self.gmu_axis: jax.Array = gmu_axis
         self.freq_axis: jax.Array = freq_axis
         self.log10_omega: jax.Array = log10_omega
+        self._interp = LinearInterpolator((gmu_axis, freq_axis), log10_omega)
 
     def omega_gw_h2(
         self,
         frequency: jax.Array,
         log_Gmu: jax.Array,
     ) -> jax.Array:
-        r"""Evaluate :math:`\Omega_{\mathrm{GW}} h^2(f)` for Model II."""
-        log10_f = jnp.log10(frequency)
-        ix = _to_frac_ix(log_Gmu, self.gmu_axis)
-        iy = _to_frac_ix(log10_f, self.freq_axis)
-        return 10.0 ** _bilinear_eval(ix, iy, self.log10_omega)
-
-    def _grad_theta_omega_gw_h2_analytical(
-        self,
-        frequency: jax.Array,
-        theta: jax.Array,
-    ) -> jax.Array:
-        r"""Analytical :math:`\partial(\Omega_{\mathrm{GW}} h^2)/\partial\theta`."""
-        log_Gmu = theta[0]
-        log10_f = jnp.log10(frequency)
-        ix = _to_frac_ix(log_Gmu, self.gmu_axis)
-        iy = _to_frac_ix(log10_f, self.freq_axis)
-
-        S = _bilinear_eval(ix, iy, self.log10_omega)
-        h2_omega = 10.0**S
-
-        n_gmu = self.gmu_axis.shape[0]
-        d_ix_d_log_Gmu = (n_gmu - 1) / (self.gmu_axis[-1] - self.gmu_axis[0])
-        dS_dix = _bilinear_dS_dix(ix, iy, self.log10_omega)
-
-        grad = jnp.log(10.0) * h2_omega * dS_dix * d_ix_d_log_Gmu
-        return grad[..., None]
+        r"""Evaluate :math:`\Omega_{\mathrm{GW}} h^2(f)` (NaN outside the grid)."""
+        return 10.0 ** self._interp(log_Gmu, jnp.log10(frequency))

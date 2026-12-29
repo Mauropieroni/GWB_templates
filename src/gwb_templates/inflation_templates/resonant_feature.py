@@ -3,7 +3,7 @@ Resonant-feature oscillatory modulation template (arXiv:1002.0833).
 
 Log-space oscillation. The coefficients ``C0, C1, C2, theta1, theta2`` and their
 derivatives are pre-computed on a grid of ``omega_resonant`` values stored in
-``data/Resonant_coefficients.npz`` and retrieved at runtime via ``interpax`` 1-D cubic
+``data/Resonant_coefficients.npz`` and retrieved at runtime via 1-D cubic
 interpolators (no extrapolation).
 
 Two parametrizations are provided:
@@ -30,8 +30,8 @@ from typing import Any, ClassVar
 import jax
 import jax.numpy as jnp
 import numpy as np
-from interpax import Interpolator1D
 
+from gwb_templates.interpolation import CubicInterpolator
 from gwb_templates.template import DifferentiationBackend, NumericalTemplate
 
 _DATA_PATH = os.path.join(
@@ -54,23 +54,18 @@ _INTERP_KEYS: tuple[str, ...] = (
 )
 
 
-def _build_resonant_interpolators() -> dict[str, Interpolator1D]:
+def _build_resonant_interpolators() -> dict[str, CubicInterpolator]:
     """
     Load the precomputed coefficient table and build cubic interpolators.
 
-    Cubic (interpax's own default) gives a continuously-differentiable reconstruction
+    Cubic interpolation gives a continuously-differentiable reconstruction
     and brings autodiff's derivative of the interpolant quite close to the precomputed
     values in ``_resonant_feature_grad_lin``.
     """
     with open(_DATA_PATH, "rb") as fh:
         raw = np.load(fh)
         omega_grid = jnp.array(raw["omega"])
-        return {
-            key: Interpolator1D(
-                omega_grid, jnp.array(raw[key]), method="cubic", extrap=False
-            )
-            for key in _INTERP_KEYS
-        }
+        return {key: CubicInterpolator((omega_grid,), raw[key]) for key in _INTERP_KEYS}
 
 
 def _resonant_feature_grad_lin(
@@ -78,7 +73,7 @@ def _resonant_feature_grad_lin(
     A_resonant: jax.Array,
     omega_resonant: jax.Array,
     phase_resonant: jax.Array,
-    interps: dict[str, Interpolator1D],
+    interps: dict[str, CubicInterpolator],
 ) -> jax.Array:
     """Analytic Jacobian of the linear resonant-feature w.r.t. (A, omega, phase)."""
     C0 = interps["C0"](omega_resonant)
@@ -133,7 +128,7 @@ def _resonant_feature_impl(
     A_resonant: jax.Array,
     omega_resonant: jax.Array,
     phase_resonant: jax.Array,
-    interps: dict[str, Interpolator1D],
+    interps: dict[str, CubicInterpolator],
 ) -> jax.Array:
     """Shared closed-form expression for the resonant modulation."""
     C0 = interps["C0"](omega_resonant)
@@ -220,7 +215,7 @@ class ResonantFeature(NumericalTemplate):
 """,
     )
 
-    # interpax-based interpolators are JAX-traceable so we can keep autodiff.
+    # The interpolators are JAX-traceable so we can keep autodiff.
     jittable: ClassVar[bool] = True
     differentiation_backend: ClassVar[DifferentiationBackend] = "autodiff"
 
@@ -239,7 +234,7 @@ class ResonantFeature(NumericalTemplate):
 
     def setup(self) -> None:
         """Load the precomputed coefficient table and build interpolators."""
-        self._interps: dict[str, Interpolator1D] = _build_resonant_interpolators()
+        self._interps: dict[str, CubicInterpolator] = _build_resonant_interpolators()
 
     def omega_gw_h2(
         self,
@@ -346,7 +341,7 @@ class ResonantFeatureLog(NumericalTemplate):
 
     def setup(self) -> None:
         """Load the precomputed coefficient table and build interpolators."""
-        self._interps: dict[str, Interpolator1D] = _build_resonant_interpolators()
+        self._interps: dict[str, CubicInterpolator] = _build_resonant_interpolators()
 
     def omega_gw_h2(
         self,
