@@ -41,6 +41,9 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import Any, Callable, ClassVar
 
+import jax.numpy as jnp
+from jax import Array
+
 # SIGWAY is an optional dependency; importing this module is what gates
 # registration of the SIGWAY templates (see gwb_templates/__init__.py).
 from sigway.spectrum import OmegaGW
@@ -48,12 +51,7 @@ from sigway.perturbations import AnalyticPerturbations, ScalarPerturbations
 from sigway.kernels import Kernel, RadiationKernel
 
 from gwb_templates.scalar_induced_templates.base import ScalarInducedTemplate
-from gwb_templates.template import (
-    Array,
-    ArrayLike,
-    DifferentiationBackend,
-    Template,
-)
+from gwb_templates.template import DifferentiationBackend, Template
 
 # Citation for the template suite tested in arXiv:2501.11320 and the SIGWAY
 # code. Subclasses default to this; override per-template where a different
@@ -157,8 +155,8 @@ class SIGWAYTemplate(ScalarInducedTemplate):
             # Mukhanov-Sasaki source: not traceable by jit/autodiff. Shadow the
             # class-level flags on this instance so the base-class derivative
             # helpers fall back to finite differences.
-            self.jittable = False
-            self.differentiation_backend = "finite_difference"
+            setattr(self, "jittable", False)
+            setattr(self, "differentiation_backend", "finite_difference")
 
         super().__init__(
             model_name=model_name,
@@ -188,7 +186,24 @@ class SIGWAYTemplate(ScalarInducedTemplate):
         result is :math:`\Omega_{\mathrm{GW}} h^2` or a dimensionless ratio —
         is set by the kernel passed to :meth:`build_model`.
         """
-        return self._model(frequency, *theta)
+        return self._nan_outside_grid(frequency, self._model(frequency, *theta))
+
+    def _nan_outside_grid(self, frequency: Array, values: Array) -> Array:
+        """
+        Set ``values`` to NaN where ``frequency`` is outside the internal grid.
+
+        Only relevant with ``upsample=True``, where SIGWAY interpolates from its
+        internal frequency grid and would otherwise hold the edge value constant.
+        ``values`` may have a trailing parameter axis.
+        """
+        if not self._model.upsample:
+            return values
+        f = jnp.asarray(frequency)
+        grid = jnp.asarray(self._model.f)
+        outside = (f < jnp.min(grid)) | (f > jnp.max(grid))
+        if values.ndim > f.ndim:
+            outside = outside[..., None]
+        return jnp.where(outside, jnp.nan, values)
 
     # ------------------------------------------------------------------
     # Parameter gradient: use SIGWAY's own Jacobian when available
@@ -196,7 +211,7 @@ class SIGWAYTemplate(ScalarInducedTemplate):
     def grad_theta_omega_gw_h2(
         self,
         frequency: Array,
-        parameters: ArrayLike | Mapping[str, Any],
+        parameters: Array | Mapping[str, Any],
         *args: Any,
         **kwargs: Any,
     ) -> Array:
@@ -212,7 +227,9 @@ class SIGWAYTemplate(ScalarInducedTemplate):
         """
         if self._sigway_jittable:
             theta = self._to_parameter_vector(parameters)
-            return self._model.jacobian(frequency, theta)
+            return self._nan_outside_grid(
+                frequency, self._model.jacobian(frequency, theta)
+            )
         return super().grad_theta_omega_gw_h2(frequency, parameters, *args, **kwargs)
 
 
@@ -273,7 +290,8 @@ def sigway_template(
             when ``integrator`` is not given.
         f: Optional fixed internal frequency grid for ``upsample``.
         upsample: If ``True``, integrate on ``f`` and interpolate to the
-            call-time frequencies (requires ``f``).
+            call-time frequencies (requires ``f``). Frequencies outside ``f``
+            give NaN.
         bibtex_entries: Citation(s) for this template.
         model_label: Optional display label.
         differentiation_backend: Force a backend; by default inferred from the

@@ -3,8 +3,8 @@ name = "gwb_templates"
 version = "0.1.0"
 description = "A package with GWB templates."
 authors = [{ name = "Mauro Pieroni", email = "mauro.pieroni@csic.es" }]
-license = { text = "MIT" }
-dependencies = ["jax>=0.5.0", "numpy>=1.21", "scipy>=1.7", "interpax>=0.1.0"]
+license = { text = "GPL-3.0" }
+dependencies = ["jax>=0.5.0", "numpy>=1.21", "scipy>=1.7"]
 
 [build-system]
 requires = ["setuptools>=61.0", "wheel"]
@@ -15,7 +15,7 @@ build-backend = "setuptools.build_meta"
 dev = ["flake8-black>=0.3.6", "pytest"]
 # SIGWAY-backed scalar-induced GW templates. Needs a JAX new enough for
 # jax.scipy.special.sici (used by SIGWAY's EMD kernel).
-sigway = ["sigway", "jax>=0.8.0", "diffrax", "interpax"]
+sigway = ["sigway>=1.0.1,<2", "jax>=0.8.0"]
 
 [tool.setuptools]
 include-package-data = true
