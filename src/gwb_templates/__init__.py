@@ -72,9 +72,6 @@ from gwb_templates.cosmic_string_templates import (  # noqa: F401
 from gwb_templates.scalar_induced_templates.base import (  # noqa: F401
     ScalarInducedTemplate,
 )
-from gwb_templates.scalar_induced_templates import (  # noqa: F401
-    double_peak_evaporating_PBH,
-)
 
 # Direct / analytic SIGW templates (no optional backend dependency).
 from gwb_templates.scalar_induced_templates import (  # noqa: F401
