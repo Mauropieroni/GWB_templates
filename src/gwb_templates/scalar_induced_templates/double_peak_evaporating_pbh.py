@@ -493,30 +493,6 @@ class EvaporatingPBHDoublyPeakedSIGW(ScalarInducedTemplate):
     each multiplied by an analytic smooth UV cutoff window.
     """
 
-    DEFAULT_MODEL_NAME: ClassVar[str] = "double_peak_evaporating_pbh"
-    DEFAULT_MODEL_LABEL: ClassVar[str] = "Evaporating PBH Doubly-Peaked SIGW"
-    DEFAULT_PARAMETER_LABELS: ClassVar[Mapping[str, str]] = {
-        "log_m_pbh": r"$\log_{10}(M_{\rm PBH}/\mathrm{g})$",
-        "log_beta": r"$\log_{10}\beta$",
-        "w": r"$w$",
-        "gamma": r"$\gamma$",
-        "log_a_s": r"$\log_{10}A_s$",
-        "n_s": r"$n_s$",
-    }
-    # NOTE: placeholder priors, not derived from the (beta, M, w) BBN/Delta
-    # N_eff bounds worked out in the underlying papers. In particular
-    # beta_min/beta_max depend jointly on w and M_PBH; a flat independent
-    # prior in log_beta is a simplification. The lower bound on w enforces
-    # b <= 0.65 (see _W_MIN above).
-    DEFAULT_PRIOR_BY_PARAM: ClassVar[Mapping[str, Any]] = {
-        "log_m_pbh": {"min": 0.0, "max": 8.0},
-        "log_beta": {"min": -20.0, "max": -1.0},
-        "w": {"min": _W_MIN, "max": 1.0},
-        "gamma": {"min": 0.05, "max": 0.5},
-        "log_a_s": {"min": -12.0, "max": -2.0},
-        "n_s": {"min": 0.8, "max": 1.2},
-    }
-
     bibtex_entries: ClassVar[tuple[str, ...]] = (
         r"""
 @article{Domenech:2024wao,
@@ -543,7 +519,10 @@ class EvaporatingPBHDoublyPeakedSIGW(ScalarInducedTemplate):
         xi_1: float = 1.0,
         bpl_log_transition: float = -1.0,
         dbpl_log_transitions: tuple[float, float] = (-3.0, -10.0),
-        **kwargs: Any,
+        model_name: str | None = None,
+        model_label: str | None = None,
+        parameter_labels: Mapping[str, str] | None = None,
+        prior_by_param: Mapping[str, Any] | None = None,
     ) -> None:
         # Sub-template instances; reused on every call. Both are pure JAX,
         # so this is safe to construct once at init time.
@@ -554,7 +533,42 @@ class EvaporatingPBHDoublyPeakedSIGW(ScalarInducedTemplate):
         self._bpl_log_transition = bpl_log_transition
         self._dbpl_log_transitions = dbpl_log_transitions
 
-        super().__init__(**kwargs)
+        default_labels = {
+            "log_m_pbh": r"$\log_{10}(M_{\rm PBH}/\mathrm{g})$",
+            "log_beta": r"$\log_{10}\beta$",
+            "w": r"$w$",
+            "gamma": r"$\gamma$",
+            "log_a_s": r"$\log_{10}A_s$",
+            "n_s": r"$n_s$",
+        }
+        # NOTE: placeholder priors, not derived from the (beta, M, w) BBN/Delta
+        # N_eff bounds worked out in the underlying papers. In particular
+        # beta_min/beta_max depend jointly on w and M_PBH; a flat independent
+        # prior in log_beta is a simplification. The lower bound on w enforces
+        # b <= 0.65 (see _W_MIN above).
+        default_priors = {
+            "log_m_pbh": {"min": 0.0, "max": 8.0},
+            "log_beta": {"min": -20.0, "max": -1.0},
+            "w": {"min": _W_MIN, "max": 1.0},
+            "gamma": {"min": 0.05, "max": 0.5},
+            "log_a_s": {"min": -12.0, "max": -2.0},
+            "n_s": {"min": 0.8, "max": 1.2},
+        }
+
+        super().__init__(
+            model_name=model_name,
+            model_label=(
+                model_label
+                if model_label is not None
+                else "Evaporating PBH Doubly-Peaked SIGW"
+            ),
+            parameter_labels=(
+                parameter_labels if parameter_labels is not None else default_labels
+            ),
+            prior_by_param=(
+                prior_by_param if prior_by_param is not None else default_priors
+            ),
+        )
 
     def _isocurvature_params(
         self,
