@@ -166,6 +166,7 @@ All templates listed below are class names (also their registry keys). The full 
 
 | Class                     | Parameters                                                    | Description                                                                                                                         |
 | ------------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `AxionU1LinearSlope`    | `inv_f_tilde, abs_vprime`                                    | U(1) axion linear-slope family (arXiv:2303.13425); Matérn-5/2 by default, optional bilinear                                        |
 | `DoublePeak`            | `log_amplitude, log_pivot, beta, k1, k2, rho, gamma`        | Double log-normal peak                                                                                                              |
 | `DoublePeakSharp`       | 10 params                                                     | `DoublePeak` envelope × sharp-feature modulation                                                                                 |
 | `DoublePeakSharpLog`    | 10 params                                                     | `DoublePeakSharp` with log-parametrized sharp triple                                                                              |
@@ -238,7 +239,7 @@ src/gwb_templates/
 ├── constants.py                      # Cosmological & LISA constants
 ├── generic_templates/                # PowerLaw, BPL family, lognormal bump, …
 ├── FOPT_templates/                   # FOPT broken power laws and PT contributions
-├── inflation_templates/              # Sharp / resonant / double-peak templates
+├── inflation_templates/              # Sharp / resonant / double-peak / axion templates (with data/)
 ├── astrophysical_templates/          # Galactic + extragalactic foregrounds
 ├── cosmic_string_templates/          # Model I / Edf / Eos / II / IIDof / III + AbelianHiggs (with data/)
 └── scalar_induced_templates/         # ScalarInducedTemplate base + sigway/ (optional extra)
