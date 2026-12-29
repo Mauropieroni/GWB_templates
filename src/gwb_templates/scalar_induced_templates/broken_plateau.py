@@ -50,7 +50,6 @@ import jax.numpy as jnp
 
 from gwb_templates import constants as c
 from gwb_templates.scalar_induced_templates.base import ScalarInducedTemplate
-from gwb_templates.template import Array
 
 # Moments of the lower-edge kernel expansion (derived).
 _I0, _I1, _I2 = 8.0 / 15.0, 0.558953, 0.587776
@@ -67,13 +66,13 @@ _UPPER_EDGE = (0.531, 1.065, 0.086, 0.409, 15.49)
 _G_STAR_0 = 3.363
 
 
-def c_si(n_s: Array) -> Array:
+def c_si(n_s: jax.Array) -> jax.Array:
     r"""Quadratic surrogate for the plateau amplitude :math:`C_{\rm SI}(n_s)`."""
     x = n_s - 1.0
     return 0.822 + 0.242 * x + 0.616 * x**2
 
 
-def _x_over_sinh_x(x: Array) -> Array:
+def _x_over_sinh_x(x: jax.Array) -> jax.Array:
     r"""
     :math:`x/\sinh x`, regular at :math:`x = 0` for values *and* derivatives.
 
@@ -86,7 +85,9 @@ def _x_over_sinh_x(x: Array) -> Array:
     return jnp.where(small, series, x_safe / jnp.sinh(x_safe))
 
 
-def omega_gw_r_broken_plateau(kappa: Array, Delta: Array, n_s: Array) -> Array:
+def omega_gw_r_broken_plateau(
+    kappa: jax.Array, Delta: jax.Array, n_s: jax.Array
+) -> jax.Array:
     r"""
     Dimensionless :math:`\Omega_{\mathrm{GW},r}/A_\zeta^2` at :math:`\kappa=k/k_\star`.
 
@@ -217,12 +218,12 @@ class BrokenPlateauSIGW(ScalarInducedTemplate):
 
     def omega_gw_h2(
         self,
-        frequency: Array,
-        log_A_zeta: Array,
-        log_f_star: Array,
-        Delta: Array,
-        n_s: Array,
-    ) -> Array:
+        frequency: jax.Array,
+        log_A_zeta: jax.Array,
+        log_f_star: jax.Array,
+        Delta: jax.Array,
+        n_s: jax.Array,
+    ) -> jax.Array:
         r"""
         Evaluate :math:`h^2\Omega_{\mathrm{GW}}(f)` today at ``frequency`` (Hz).
         """
