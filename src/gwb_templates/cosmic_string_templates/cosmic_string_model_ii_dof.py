@@ -5,7 +5,8 @@ Extends :class:`CosmicStringModelII` with two extra parameters describing a BSM
 species that becomes relativistic at temperature ``T_delta``, adding ``delta_g``
 degrees of freedom. Backed by a precomputed 4D data grid over (log_Gmu,
 log_T_delta, delta_g, log10_frequency), evaluated via JAX quadrilinear
-interpolation so that JAX automatic differentiation works.
+interpolation so that JAX automatic differentiation works. The result is NaN outside
+the grid.
 
 Reference: arXiv:1309.6637 (Blanco-Pillado, Olum & Shlaer — original BOS
            loop-number-density distribution);
@@ -25,6 +26,7 @@ import jax
 import jax.numpy as jnp
 import numpy as np
 
+from gwb_templates.interpolation import LinearInterpolator
 from gwb_templates.template import NumericalTemplate, DifferentiationBackend
 
 ArrayLike: TypeAlias = float | int | np.ndarray | jax.Array
@@ -47,67 +49,6 @@ def _load_grid_4d(
     return gmu_axis, t_delta_axis, delta_g_axis, freq_axis, log10_omega
 
 
-# ── JAX quadrilinear interpolation ────────────────────────────────────────────
-
-
-def _to_frac_ix(val: ArrayLike, axis: jax.Array) -> jax.Array:
-    """Convert a physical value to a fractional grid index along ``axis``.
-
-    Unlike ``cosmic_string_model_ii._to_frac_ix``, this doesn't assume ``axis``
-    is uniformly spaced: the delta_g axis here isn't (checked -- [0, 8.16, 23.09,
-    42.43, 65.32, 91.29, 120]), matching how scipy.interpolate.RegularGridInterpolator
-    (what the reference uses) handles it. jnp.searchsorted finds the bracketing
-    interval; the fractional position within it is then a plain linear interpolation.
-    """
-    n = axis.shape[0]
-    idx = jnp.clip(jnp.searchsorted(axis, val, side="right") - 1, 0, n - 2)
-    x0 = axis[idx]
-    x1 = axis[idx + 1]
-    return idx.astype(x0.dtype) + (val - x0) / (x1 - x0)
-
-
-def _quadrilinear_eval(
-    i0: jax.Array,
-    i1: jax.Array,
-    i2: jax.Array,
-    i3: jax.Array,
-    grid: jax.Array,
-    n0: int,
-    n1: int,
-    n2: int,
-    n3: int,
-) -> jax.Array:
-    """4D generalization of ``cosmic_string_model_ii._bilinear_eval``.
-
-    i0, i1, i2 are scalar (log_Gmu, log_T_delta, delta_g); i3 may be an array (log10
-    frequency), so the result matches i3's shape. Interpolates via the 16-corner
-    weighted sum, same construction as the 2D case's 4 corners.
-    """
-
-    def _floor_clip(i: jax.Array, n: int) -> tuple[jax.Array, jax.Array]:
-        k = jnp.clip(jnp.floor(jnp.clip(i, 0.0, n - 1.0)).astype(jnp.int32), 0, n - 2)
-        t = jnp.clip(i - k, 0.0, 1.0)
-        return k, t
-
-    k0, t0 = _floor_clip(i0, n0)
-    k1, t1 = _floor_clip(i1, n1)
-    k2, t2 = _floor_clip(i2, n2)
-    k3, t3 = _floor_clip(i3, n3)
-
-    result = jnp.zeros_like(t3)
-    for b0 in (0, 1):
-        w0 = t0 if b0 else 1.0 - t0
-        for b1 in (0, 1):
-            w1 = w0 * (t1 if b1 else 1.0 - t1)
-            for b2 in (0, 1):
-                w2 = w1 * (t2 if b2 else 1.0 - t2)
-                for b3 in (0, 1):
-                    w3 = w2 * (t3 if b3 else 1.0 - t3)
-                    corner = grid[k0 + b0, k1 + b1, k2 + b2, k3 + b3]
-                    result = result + w3 * corner
-    return result
-
-
 # ── Template class ────────────────────────────────────────────────────────────
 
 
@@ -128,6 +69,10 @@ class CosmicStringModelIIDof(NumericalTemplate):
         :math:`\log_{10}` of the BSM transition temperature (GeV).
     delta_g
         Number of extra relativistic degrees of freedom.
+
+    Outside the grid range (in any parameter or in frequency, which covers
+    :math:`-5 \le \log_{10}(f/\mathrm{Hz}) \le 0`) the spectrum and its derivatives
+    are NaN.
     """
 
     jittable: ClassVar[bool] = True
@@ -245,10 +190,10 @@ class CosmicStringModelIIDof(NumericalTemplate):
         self.delta_g_axis: jax.Array = delta_g_axis
         self.freq_axis: jax.Array = freq_axis
         self.log10_omega: jax.Array = log10_omega
-        self.n_gmu: int = int(gmu_axis.shape[0])
-        self.n_t_delta: int = int(t_delta_axis.shape[0])
-        self.n_delta_g: int = int(delta_g_axis.shape[0])
-        self.n_freq_grid: int = int(freq_axis.shape[0])
+        # The delta_g axis is not uniformly spaced.
+        self._interp = LinearInterpolator(
+            (gmu_axis, t_delta_axis, delta_g_axis, freq_axis), log10_omega
+        )
 
     def omega_gw_h2(
         self,
@@ -259,18 +204,4 @@ class CosmicStringModelIIDof(NumericalTemplate):
     ) -> jax.Array:
         r"""Evaluate :math:`\Omega_{\mathrm{GW}} h^2(f)` for Model II (DOF)."""
         log10_f = jnp.log10(jnp.asarray(frequency))
-        i0 = _to_frac_ix(log_Gmu, self.gmu_axis)
-        i1 = _to_frac_ix(log_T_delta, self.t_delta_axis)
-        i2 = _to_frac_ix(delta_g, self.delta_g_axis)
-        i3 = _to_frac_ix(log10_f, self.freq_axis)
-        return 10.0 ** _quadrilinear_eval(
-            i0,
-            i1,
-            i2,
-            i3,
-            self.log10_omega,
-            self.n_gmu,
-            self.n_t_delta,
-            self.n_delta_g,
-            self.n_freq_grid,
-        )
+        return 10.0 ** self._interp(log_Gmu, log_T_delta, delta_g, log10_f)

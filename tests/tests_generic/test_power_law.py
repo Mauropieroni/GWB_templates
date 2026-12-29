@@ -1,5 +1,6 @@
 # Global
 import unittest
+from typing import Any
 import jax.numpy as jnp
 
 # Local
@@ -15,7 +16,7 @@ def not_a_test(object):
 
 # Define test parameters for different models
 PARS = jnp.array([-10.0, 2.0])
-model = get_template_from_registry("PowerLaw")
+model: Any = get_template_from_registry("PowerLaw")
 
 f_points = 100
 fvec = jnp.geomspace(c.f_min, c.f_max, f_points)

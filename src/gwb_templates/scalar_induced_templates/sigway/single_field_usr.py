@@ -41,6 +41,7 @@ from sigway.kernels import RadiationKernel
 from sigway.ms_solver import SingleFieldSolver
 from sigway.spectrum import OmegaGW
 
+from gwb_templates.template import DifferentiationBackend
 from gwb_templates.scalar_induced_templates.sigway.base import SIGWAYTemplate
 
 
@@ -95,7 +96,7 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
     """
 
     jittable: ClassVar[bool] = False
-    differentiation_backend: ClassVar[str] = "finite_difference"
+    differentiation_backend: ClassVar[DifferentiationBackend] = "finite_difference"
 
     DEFAULT_F: ClassVar[tuple[float, float, int]] = (1e-5, 1.0, 200)
     DEFAULT_NS: ClassVar[int] = 10
@@ -106,7 +107,7 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
         phi0: float = 3.0,
         pi0: float = 0.0,
         N_CMB_to_end: float = 58.0,
-        k_solver: jax.Array = None,
+        k_solver: jax.Array | None = None,
         s: Any = None,
         f: Any = None,
         model_name: str | None = None,
