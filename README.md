@@ -211,6 +211,15 @@ pure JAX, jittable, and autodiff-differentiable.
 | `CosmicStringModelIII`   | `log_Gmu`                                      | Model III (LRS) — precomputed grid `data/Model-III_LRS-loggrid.dat`, valid for `-22 ≤ log_Gmu ≤ -8` and `1e-5 ≤ f/Hz ≤ 1e3`; JAX bilinear interpolation (autodiff backend, jittable) |
 | `AbelianHiggsModelII`    | `log_Gmu, logf`                                | Abelian-Higgs amplitude-scaled wrapper around Model II                                                                                                   |
 
+### Scalar-induced (direct, analytic)
+
+Pure-JAX templates with no optional backend dependency; inherit from
+`ScalarInducedTemplate` directly.
+
+| Class             | Parameters                              | Description                                                                              |
+| ----------------- | ---------------------------------------- | ----------------------------------------------------------------------------------------- |
+| `BrokenPlateauSIGW` | `log_A_zeta, log_f_star, Delta, n_s` | Closed-form fit for a tilted, band-limited ("broken plateau") curvature power spectrum (radiation domination, arXiv:2607.10730) |
+
 ### Scalar-induced (SIGWAY, optional extra)
 
 Only register if the `sigway` extra is installed (`SIGWAY_AVAILABLE`); each wraps a
@@ -241,7 +250,7 @@ src/gwb_templates/
 ├── inflation_templates/              # Sharp / resonant / double-peak templates
 ├── astrophysical_templates/          # Galactic + extragalactic foregrounds
 ├── cosmic_string_templates/          # Model I / Edf / Eos / II / IIDof / III + AbelianHiggs (with data/)
-└── scalar_induced_templates/         # ScalarInducedTemplate base + sigway/ (optional extra)
+└── scalar_induced_templates/         # ScalarInducedTemplate base + direct templates + sigway/ (optional extra)
 ```
 
 ---
