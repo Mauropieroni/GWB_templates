@@ -1,4 +1,5 @@
 import unittest
+from typing import Any
 
 
 import jax.numpy as jnp
@@ -12,7 +13,7 @@ F_MIN = 1e-5
 F_MAX = 1e-1
 fvec = jnp.geomspace(F_MIN, F_MAX, N_FREQ)
 
-model = get_template_from_registry("GalacticBinariesA")
+model: Any = get_template_from_registry("GalacticBinariesA")
 model_full = get_template_from_registry("GalacticBinaries")
 
 # Free parameter: log10 amplitude only
@@ -24,6 +25,7 @@ _, _alpha, _fr1, _frk, _fr2 = galactic_pars(4.0, 7.0, 6)
 PARS_FULL = jnp.array(
     [
         PARS[0],
+        model.tilt,
         _alpha,
         jnp.log10(_fr1),
         jnp.log10(_frk),

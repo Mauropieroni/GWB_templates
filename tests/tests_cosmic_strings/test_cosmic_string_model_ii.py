@@ -2,6 +2,7 @@ import unittest
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 
 from gwb_templates import constants as c
 from gwb_templates.utils import gradient_autodiff
@@ -11,15 +12,14 @@ N_FREQ = 50
 fvec = jnp.geomspace(c.f_min, c.f_max, N_FREQ)
 
 model = get_template_from_registry("CosmicStringModelII")
-# log_Gmu (must be within grid range -18 .. -9.5)
+# log_Gmu (must be within grid range -22 .. -8)
 PARS = jnp.array([-12.0])
 
 
 class TestCosmicStringModelII(unittest.TestCase):
     """
     The template uses JAX bilinear interpolation so it is fully differentiable.
-    Gradient tests compare the explicit analytical formula (dtemplate) against
-    jax.jacfwd to machine precision.
+    Gradient tests compare against jax.jacfwd and finite differences.
     """
 
     def test_shape(self):
@@ -52,6 +52,17 @@ class TestCosmicStringModelII(unittest.TestCase):
         )
 
         self.assertAlmostEqual(jnp.sum(jnp.abs(grad - grad_fwd)).item(), 0.0, places=15)
+
+    def test_gradient_vs_finite_difference(self):
+        """Within a grid cell, and on a grid node (forward derivative)."""
+        step = 1e-4
+        for log_gmu, lower in ((-12.03, -step), (-12.0, 0.0)):
+            grad = model.grad_theta_omega_gw_h2(fvec, jnp.array([log_gmu]))[:, 0]
+            log_diff = jnp.log(model.omega_gw_h2(fvec, log_gmu + step)) - jnp.log(
+                model.omega_gw_h2(fvec, log_gmu + lower)
+            )
+            expected = log_diff / (step - lower) * model.omega_gw_h2(fvec, log_gmu)
+            np.testing.assert_allclose(grad, expected, rtol=1e-6)
 
     def test_larger_gmu_gives_larger_spectrum(self):
         """Increasing G*mu should increase the signal amplitude."""
