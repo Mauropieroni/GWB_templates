@@ -55,19 +55,6 @@ class PBHDoublePeakNonGaussianSIGW(ScalarInducedTemplate):
     (:meth:`omega_gw_h2_gaussian`).
     """
 
-    DEFAULT_MODEL_NAME: ClassVar[str] = "double_peak_pbh_non_gaussian"
-    DEFAULT_MODEL_LABEL: ClassVar[str] = "PBH Double-Peak Non-Gaussian SIGW"
-    DEFAULT_PARAMETER_LABELS: ClassVar[Mapping[str, str]] = {
-        "M_PBH": r"$M_{\rm PBH}\;[\mathrm{g}]$",
-        "Omega_f": r"$\Omega_{\rm PBH,f}$",
-        "tau_NL": r"$\tau_{\rm NL}$",
-    }
-    DEFAULT_PRIOR_BY_PARAM: ClassVar[Mapping[str, Any]] = {
-        "M_PBH": {"min": 10.0, "max": 1.0e8},
-        "Omega_f": {"min": 1.0e-12, "max": 1.0e-4},
-        "tau_NL": {"min": 1.0e-11, "max": 1.0e-2},
-    }
-
     bibtex_entries: ClassVar[tuple[str, ...]] = (
         r"""
 @article{Papanikolaou:2024kjb,
@@ -104,6 +91,40 @@ class PBHDoublePeakNonGaussianSIGW(ScalarInducedTemplate):
 }
 """,
     )
+
+    def __init__(
+        self,
+        *,
+        model_name: str | None = None,
+        model_label: str | None = None,
+        parameter_labels: Mapping[str, str] | None = None,
+        prior_by_param: Mapping[str, Any] | None = None,
+    ) -> None:
+        default_labels = {
+            "M_PBH": r"$M_{\rm PBH}\;[\mathrm{g}]$",
+            "Omega_f": r"$\Omega_{\rm PBH,f}$",
+            "tau_NL": r"$\tau_{\rm NL}$",
+        }
+        default_priors = {
+            "M_PBH": {"min": 10.0, "max": 1.0e8},
+            "Omega_f": {"min": 1.0e-12, "max": 1.0e-4},
+            "tau_NL": {"min": 1.0e-11, "max": 1.0e-2},
+        }
+
+        super().__init__(
+            model_name=model_name,
+            model_label=(
+                model_label
+                if model_label is not None
+                else "PBH Double-Peak Non-Gaussian SIGW"
+            ),
+            parameter_labels=(
+                parameter_labels if parameter_labels is not None else default_labels
+            ),
+            prior_by_param=(
+                prior_by_param if prior_by_param is not None else default_priors
+            ),
+        )
 
     def _f_uv(self, M_PBH: jax.Array) -> jax.Array:
         """UV cutoff frequency set by the PBH formation horizon mass."""
