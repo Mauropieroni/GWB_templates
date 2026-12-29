@@ -71,11 +71,7 @@ class TestParityOddTemplate(unittest.TestCase):
         expected = jnp.stack(
             [
                 jnp.log(10.0)
-                * (
-                    2.0 * components[0]
-                    + 3.0 * components[1]
-                    + 3.0 * components[2]
-                )
+                * (2.0 * components[0] + 3.0 * components[1] + 3.0 * components[2])
                 + 3.0 * jnp.log(10.0) * jnp.abs(components[3]),
                 2.0 * components[1] / PARS[3],
                 components[2] / PARS[4],

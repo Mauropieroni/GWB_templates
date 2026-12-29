@@ -72,11 +72,9 @@ from gwb_templates.cosmic_string_templates import (  # noqa: F401
 from gwb_templates.scalar_induced_templates.base import (  # noqa: F401
     ScalarInducedTemplate,
 )
-from gwb_templates.scalar_induced_templates.parity_violation.even_sigw import (  # noqa: E501, F401
-    EvenSIGW,
-)
-from gwb_templates.scalar_induced_templates.parity_violation.odd_sigw import (  # noqa: E501, F401
-    OddSIGW,
+from gwb_templates.scalar_induced_templates.parity_violation import (  # noqa: F401
+    even_sigw,
+    odd_sigw,
 )
 
 # SIGWAY backend (optional extra: ``pip install gwb_templates[sigway]``; needs a

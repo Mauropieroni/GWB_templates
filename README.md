@@ -211,6 +211,18 @@ pure JAX, jittable, and autodiff-differentiable.
 | `CosmicStringModelIII`   | `log_Gmu`                                      | Model III (LRS) — precomputed grid `data/Model-III_LRS-loggrid.dat`, valid for `-22 ≤ log_Gmu ≤ -8` and `1e-5 ≤ f/Hz ≤ 1e3`; JAX bilinear interpolation (autodiff backend, jittable) |
 | `AbelianHiggsModelII`    | `log_Gmu, logf`                                | Abelian-Higgs amplitude-scaled wrapper around Model II                                                                                                   |
 
+### Scalar-induced (parity-violating)
+
+Both inherit from `NumericalTemplate` but override `jittable=True` and
+`differentiation_backend="autodiff"`: the spectrum is a JAX-native
+interpolation of a precomputed grid (`parity_violation/VGW_output.npz`), fully
+differentiable and jittable like the analytic templates.
+
+| Class      | Parameters                                                           | Description                                                        |
+| ---------- | --------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| `EvenSIGW` | `target_f_peak, target_n2, log10_A_zeta, f_NL, tau_NL`               | Parity-even SIGW from power spectrum, bispectrum, even trispectrum |
+| `OddSIGW`  | `target_f_peak, target_n2, log10_A_zeta, f_NL, tau_NL, tilde_tau_NL` | Parity-odd SIGW (sum of parity-even SIGW and odd trispectrum)     |
+
 ### Scalar-induced (SIGWAY, optional extra)
 
 Only register if the `sigway` extra is installed (`SIGWAY_AVAILABLE`); each wraps a
@@ -224,13 +236,6 @@ radiation- or EMD-domination kernel. See arXiv:2501.11320 for the configurations
 | `SIGWAYMultifieldOscillations` | `log10A, log10ks, delta, eta_L, F` | Oscillatory-feature source spectrum (radiation domination)                                                                            |
 | `SIGWAYEarlyMatterDomination`  | `As, kmax, etaR`                   | Flat source with sharp UV cutoff, instant EMD→RD kernel                                                                              |
 | `SIGWAYSingleFieldUSR`         | `a, lam, v, nfac`                  | Ultra-slow-roll single-field spectrum from a Mukhanov-Sasaki solve (fixed quasi-inflection-point potential; FD backend, not jittable) |
-
-### Scalar-induced gravitational waves
-
-| Class | Parameters | Description |
-| --- | --- | --- |
-| `EvenSIGW` | `target_f_peak, target_n2, log10_A_zeta, f_NL, tau_NL` | Parity-even SIGW from power spectrum, bispectrum, even trispectrum |
-| `OddSIGW` | `target_f_peak, target_n2, log10_A_zeta, f_NL, tau_NL, tilde_tau_NL` | Parity-odd SIGW (sum of parity-even SIGW and odd trispectrum) |
 
 ---
 
@@ -248,7 +253,7 @@ src/gwb_templates/
 ├── inflation_templates/              # Sharp / resonant / double-peak templates
 ├── astrophysical_templates/          # Galactic + extragalactic foregrounds
 ├── cosmic_string_templates/          # Model I / Edf / Eos / II / IIDof / III + AbelianHiggs (with data/)
-└── scalar_induced_templates/         # ScalarInducedTemplate base + sigway/ (optional extra)
+└── scalar_induced_templates/         # ScalarInducedTemplate base + parity_violation/ + sigway/ (optional extra)
 ```
 
 ---

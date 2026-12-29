@@ -62,9 +62,7 @@ class TestParityEvenTemplate(unittest.TestCase):
     def test_n2_outside_precomputed_range_returns_zero(self):
         spectrum = model.omega_gw_h2(fvec, PARS[0], 1.1, *PARS[2:])
         self.assertTrue(bool(jnp.all(spectrum == 0.0)))
-        compiled_spectrum = jax.jit(model.omega_gw_h2)(
-            fvec, PARS[0], 0.0, *PARS[2:]
-        )
+        compiled_spectrum = jax.jit(model.omega_gw_h2)(fvec, PARS[0], 0.0, *PARS[2:])
         self.assertTrue(bool(jnp.all(compiled_spectrum == 0.0)))
 
     def test_custom_priors_are_not_validated_by_interpolation_helpers(self):

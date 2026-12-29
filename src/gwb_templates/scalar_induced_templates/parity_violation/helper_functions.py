@@ -13,7 +13,6 @@ import numpy as np
 
 # Path to precomputed signal induced by primordial BPL power spectrum
 _ARCHIVE_PATH = Path(__file__).with_name("VGW_output.npz")
-jax.config.update("jax_enable_x64", True)
 
 
 def _load_archive(path: Path) -> tuple[np.ndarray, ...]:
@@ -256,9 +255,7 @@ def normalization_factor_gradients_jax(
         Jacobian with shape ``(4, 4)``. Rows correspond to the four inputs and
         columns to the four normalization factors.
     """
-    factors = normalization_factors_jax(
-        log10_A_zeta, f_NL, tau_NL, tilde_tau_NL
-    )
+    factors = normalization_factors_jax(log10_A_zeta, f_NL, tau_NL, tilde_tau_NL)
     log10_derivatives = jnp.log(10.0) * jnp.stack(
         [
             jnp.stack(
