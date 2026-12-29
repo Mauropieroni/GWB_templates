@@ -36,6 +36,7 @@ import jax.numpy as jnp
 
 from sigway.perturbations import AnalyticPerturbations
 from sigway.kernels import RadiationKernel
+from sigway.integrators import GridIntegrator
 from sigway.spectrum import OmegaGW
 
 from gwb_templates.scalar_induced_templates.sigway.base import SIGWAYTemplate
@@ -179,8 +180,6 @@ class SIGWAYMultifieldOscillations(SIGWAYTemplate):
                 ("log10A", "log10ks", "delta", "eta_L", "F"),
             ),
             RadiationKernel(),
-            s=self._s,
-            t=self._t,
-            f=self._f,
-            upsample=True,
+            GridIntegrator(self._s, self._t),
+            interp_grid=self._f,
         )

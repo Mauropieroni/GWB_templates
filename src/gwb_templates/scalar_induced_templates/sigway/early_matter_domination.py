@@ -50,6 +50,7 @@ import jax.numpy as jnp
 
 from sigway.perturbations import AnalyticPerturbations
 from sigway.kernels import InstantEMDKernel
+from sigway.integrators import GridIntegrator
 from sigway.spectrum import OmegaGW
 
 from gwb_templates.scalar_induced_templates.sigway.base import SIGWAYTemplate
@@ -159,8 +160,6 @@ class SIGWAYEarlyMatterDomination(SIGWAYTemplate):
                 pzeta_flat_cutoff, ("As", "kmax"), nonsmooth_params=("kmax",)
             ),
             InstantEMDKernel(norm=self._norm),
-            s=self._s,
-            t=self._t,
-            f=self._f,
-            upsample=True,
+            GridIntegrator(self._s, self._t),
+            interp_grid=self._f,
         )

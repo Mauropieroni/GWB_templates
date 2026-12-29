@@ -8,6 +8,8 @@ you can look up any template by class name via
 :func:`get_template_from_registry`.
 """
 
+import warnings
+
 from gwb_templates.template import (
     AnalyticTemplate,
     NumericalTemplate,
@@ -95,9 +97,13 @@ try:
     )
 
     SIGWAY_AVAILABLE = True
-except ImportError:
-    # SIGWAY (or a compatible JAX) is not installed: skip the SIGWAY templates.
-    pass
+except ImportError as exc:
+    if exc.name != "sigway":
+        warnings.warn(
+            f"SIGWAY templates are not registered: {exc}. "
+            "They need sigway>=2 and jax>=0.8.",
+            stacklevel=2,
+        )
 
 __all__ = [
     "Template",

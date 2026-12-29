@@ -13,7 +13,7 @@ single-field, quasi-inflection-point potential
 
 with :math:`b = (1+n_{\mathrm{fac}})\bigl(1 - a^2/3
 + \tfrac{a^2}{3}(9/(2a^2) - 1)^{2/3}\bigr)`, via
-:class:`sigway.ms_solver.SingleFieldSolver`. The induced GWs are then evolved
+:class:`sigway.perturbations.SingleFieldPerturbations`. The induced GWs are then evolved
 through the radiation-domination kernel.
 
 Because the solver calls SciPy ODE routines, this path is **not** jittable and
@@ -30,6 +30,7 @@ solver (in this order).
 
 from __future__ import annotations
 
+import warnings
 from collections.abc import Mapping
 from typing import Any, ClassVar
 
@@ -38,7 +39,7 @@ import jax.numpy as jnp
 
 from sigway.perturbations import SingleFieldPerturbations
 from sigway.kernels import RadiationKernel
-from sigway.ms_solver import SingleFieldSolver
+from sigway.integrators import GridIntegrator
 from sigway.spectrum import OmegaGW
 
 from gwb_templates.template import DifferentiationBackend
@@ -80,19 +81,18 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
     are its coefficients ``(a, lam, v, nfac)``. For a *different* potential,
     build one with the ``sigway_template`` factory (in
     ``scalar_induced_templates.sigway.base``), passing a
-    :class:`sigway.perturbations.SingleFieldPerturbations` wrapping your own
-    :class:`sigway.ms_solver.SingleFieldSolver`.
+    :class:`sigway.perturbations.SingleFieldPerturbations` built from your own
+    potential.
 
     Configuration (constructor)
     ---------------------------
-    phi0, pi0, N_CMB_to_end
-        Solver background settings (initial field value / velocity, e-folds
-        from the CMB pivot to the end of inflation).
-    k_solver
-        Wavenumber grid (:math:`\mathrm{s}^{-1}`) on which the MS equation is
-        solved before interpolation.
+    phi0, N_CMB_to_end
+        Solver background settings (initial field value, e-folds from the CMB
+        pivot to the end of inflation).
     s, f
         SIGWAY quadrature / internal-frequency grids.
+    pi0, k_solver
+        Deprecated and ignored.
     """
 
     jittable: ClassVar[bool] = False
@@ -105,7 +105,7 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
         self,
         *,
         phi0: float = 3.0,
-        pi0: float = 0.0,
+        pi0: float | None = None,
         N_CMB_to_end: float = 58.0,
         k_solver: jax.Array | None = None,
         s: Any = None,
@@ -115,12 +115,16 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
         parameter_labels: Mapping[str, str] | None = None,
         prior_by_param: Mapping[str, Any] | None = None,
     ) -> None:
+        for name, value in (("pi0", pi0), ("k_solver", k_solver)):
+            if value is not None:
+                warnings.warn(
+                    f"SIGWAYSingleFieldUSR({name}=...) is deprecated and ignored, "
+                    "and will be removed in the next release.",
+                    DeprecationWarning,
+                    stacklevel=2,
+                )
         self._phi0 = phi0
-        self._pi0 = pi0
         self._N_CMB_to_end = N_CMB_to_end
-        self._k_solver = (
-            jnp.geomspace(1e-5, 10.0, 200) if k_solver is None else k_solver
-        )
         self._s = jnp.linspace(0.0, 1.0, self.DEFAULT_NS) if s is None else s
         lo, hi, n = self.DEFAULT_F
         self._f = jnp.geomspace(lo, hi, n) if f is None else f
@@ -145,19 +149,15 @@ class SIGWAYSingleFieldUSR(SIGWAYTemplate):
         )
 
     def build_model(self) -> OmegaGW:
-        solver = SingleFieldSolver(
+        perturbations = SingleFieldPerturbations(
             usr_potential,
+            ("a", "lam", "v", "nfac"),
             phi0=self._phi0,
-            pi0=self._pi0,
             N_CMB_to_end=self._N_CMB_to_end,
-            k=self._k_solver,
         )
-        perturbations = SingleFieldPerturbations(solver, ("a", "lam", "v", "nfac"))
         return OmegaGW(
             perturbations,
             RadiationKernel(),
-            s=self._s,
-            t=usr_t_grid(nf=len(self._f)),
-            f=self._f,
-            upsample=True,
+            GridIntegrator(self._s, usr_t_grid(nf=len(self._f))),
+            interp_grid=self._f,
         )

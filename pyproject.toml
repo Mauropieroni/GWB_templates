@@ -15,7 +15,7 @@ build-backend = "setuptools.build_meta"
 dev = ["flake8-black>=0.3.6", "pytest"]
 # SIGWAY-backed scalar-induced GW templates. Needs a JAX new enough for
 # jax.scipy.special.sici (used by SIGWAY's EMD kernel).
-sigway = ["sigway>=1.0.1,<2", "jax>=0.8.0"]
+sigway = ["sigway>=2,<3", "jax>=0.8.0"]
 
 [tool.setuptools]
 include-package-data = true

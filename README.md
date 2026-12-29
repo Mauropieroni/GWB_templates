@@ -42,7 +42,7 @@ pip install -e ".[sigway]"
 ```
 
 **Dependencies:** `jax>=0.5.0`, `numpy>=1.21`, `scipy>=1.7`
-(`sigway` extra: `sigway>=1.0.1,<2`, `jax>=0.8.0`)
+(`sigway` extra: `sigway>=2,<3`, `jax>=0.8.0`)
 
 ---
 

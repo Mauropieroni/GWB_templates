@@ -12,8 +12,7 @@ computes the scalar-induced gravitational-wave (SIGW) energy-density spectrum
   Mukhanov-Sasaki equation),
 * a :class:`sigway.kernels.Kernel` (the cosmological transfer kernel, which
   also carries the overall normalisation), and
-* a :class:`sigway.integrators.Integrator` (the :math:`(s, t)` quadrature;
-  Simpson by default).
+* a :class:`sigway.integrators.Integrator` (the :math:`(s, t)` quadrature).
 
 :class:`SIGWAYTemplate` is a *new sibling* of
 :class:`~gwb_templates.template.AnalyticTemplate` /
@@ -49,6 +48,7 @@ from jax import Array
 from sigway.spectrum import OmegaGW
 from sigway.perturbations import AnalyticPerturbations, ScalarPerturbations
 from sigway.kernels import Kernel, RadiationKernel
+from sigway.integrators import GridIntegrator
 
 from gwb_templates.scalar_induced_templates.base import ScalarInducedTemplate
 from gwb_templates.template import DifferentiationBackend, Template
@@ -192,14 +192,14 @@ class SIGWAYTemplate(ScalarInducedTemplate):
         """
         Set ``values`` to NaN where ``frequency`` is outside the internal grid.
 
-        Only relevant with ``upsample=True``, where SIGWAY interpolates from its
-        internal frequency grid and would otherwise hold the edge value constant.
+        Only relevant when the model has an ``interp_grid``, from which SIGWAY
+        interpolates; it would otherwise hold the edge value constant.
         ``values`` may have a trailing parameter axis.
         """
-        if not self._model.upsample:
+        if self._model.interp_grid is None:
             return values
         f = jnp.asarray(frequency)
-        grid = jnp.asarray(self._model.f)
+        grid = self._model.interp_grid
         outside = (f < jnp.min(grid)) | (f > jnp.max(grid))
         if values.ndim > f.ndim:
             outside = outside[..., None]
@@ -284,9 +284,9 @@ def sigway_template(
             :class:`sigway.kernels.RadiationKernel` (``"RD"`` norm, i.e.
             output already in :math:`\Omega_{\mathrm{GW}} h^2`).
         integrator: Optional explicit :class:`sigway.integrators.Integrator`.
-            When omitted, SIGWAY builds a Simpson integrator from ``s`` and
-            ``t``.
-        s, t: Quadrature grids (arrays or ``(k, *theta)`` callables). Required
+            When omitted, ``s`` and ``t`` give a ``GridIntegrator``, or with
+            neither SIGWAY's default ``SimpsonIntegrator`` is used.
+        s, t: Quadrature grids (arrays or ``(k, *theta)`` callables), used
             when ``integrator`` is not given.
         f: Optional fixed internal frequency grid for ``upsample``.
         upsample: If ``True``, integrate on ``f`` and interpolate to the
@@ -320,14 +320,11 @@ def sigway_template(
             pert: ScalarPerturbations = perturbations
         else:
             pert = AnalyticPerturbations(pzeta, pz_names, nonsmooth_params=ns_params)
+        integ = integrator
+        if integ is None and (s is not None or t is not None):
+            integ = GridIntegrator(s, t)
         return OmegaGW(
-            pert,
-            resolved_kernel,
-            integrator=integrator,
-            s=s,
-            t=t,
-            f=f,
-            upsample=upsample,
+            pert, resolved_kernel, integ, interp_grid=f if upsample else None
         )
 
     attrs: dict[str, Any] = {
